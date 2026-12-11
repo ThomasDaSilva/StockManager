@@ -16,6 +16,8 @@ namespace StockManager\Tests\Integration;
 
 use StockManager\Rule\StockOperation;
 use StockManager\StockManager;
+use Thelia\Core\Event\Order\GetStockUpdateOperationOnOrderStatusChangeEvent;
+use Thelia\Core\Event\TheliaEvents;
 use Thelia\Model\Order;
 use Thelia\Model\OrderHistory;
 use Thelia\Model\OrderHistoryQuery;
@@ -171,6 +173,20 @@ final class StockRuleListenerTest extends StockRuleTestCase
         $this->changeStatus($order, 'processing');
 
         self::assertCount(2, $this->ruleLines($order));
+    }
+
+    public function testASimulationOfTheCoreAnswersWithTheRuleAndWritesNothing(): void
+    {
+        [$order] = $this->orderWithOneLine('paid');
+        $this->rule('paid', 'canceled', StockOperation::Nothing);
+        $canceled = OrderStatusQuery::create()->findPk($this->statusId('canceled'), $this->getPropelConnection());
+        self::assertNotNull($canceled);
+
+        $event = new GetStockUpdateOperationOnOrderStatusChangeEvent($order, $canceled, simulation: true);
+        $this->dispatcher()->dispatch($event, TheliaEvents::ORDER_GET_STOCK_UPDATE_OPERATION_ON_ORDER_STATUS_CHANGE);
+
+        self::assertSame(GetStockUpdateOperationOnOrderStatusChangeEvent::DO_NOTHING, $event->getOperation());
+        self::assertSame([], $this->ruleLines($order), 'A simulation leaves the history of the order as it is.');
     }
 
     /**

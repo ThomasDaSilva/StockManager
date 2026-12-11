@@ -74,7 +74,9 @@ final readonly class StockRuleListener implements EventSubscriberInterface
         $event->setOperation($operation->toEventOperation());
         $this->decisionRecorder->seen($coreOperation, $rule);
 
-        if ($this->decisionRecorder->isSimulating()) {
+        // Nothing is written for a simulation, this module's or the one of the order status
+        // screen of the core (Thelia 3.5 and later), which asks the same event over a GET.
+        if ($this->decisionRecorder->isSimulating() || $this->isCoreSimulation($event)) {
             return;
         }
 
@@ -107,5 +109,10 @@ final readonly class StockRuleListener implements EventSubscriberInterface
             ),
             moduleCode: StockManager::getModuleCode(),
         );
+    }
+
+    private function isCoreSimulation(GetStockUpdateOperationOnOrderStatusChangeEvent $event): bool
+    {
+        return method_exists($event, 'isSimulation') && $event->isSimulation();
     }
 }
